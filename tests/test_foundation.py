@@ -36,7 +36,16 @@ class FoundationTests(unittest.TestCase):
             self.assertEqual(portable[key], fallback[key])
         self.assertEqual(fallback["skills"], "./skills/")
         self.assertTrue(fallback["interface"]["displayName"])
-        for filename in (".app.json", "mcp.json", ".mcp.json"):
+        extension = portable["extensions"]["com.openai"]
+        self.assertEqual(extension["interface"], fallback["interface"])
+        self.assertEqual(extension["apps"], fallback["apps"])
+        self.assertEqual(extension["apps"], "./.app.json")
+        apps = load_manifest(PLUGIN / ".app.json")["apps"]
+        self.assertEqual(apps, {
+            "atlassian": {"id": "asdk_app_6a83901dde988191b3f3cefdcc19acfa", "required": True},
+            "gmail": {"id": "connector_2128aebfecb84f64a069897515042a44", "required": True},
+        })
+        for filename in ("mcp.json", ".mcp.json"):
             self.assertFalse((PLUGIN / filename).exists())
 
     def test_skill_resources_and_fixture_are_present(self):

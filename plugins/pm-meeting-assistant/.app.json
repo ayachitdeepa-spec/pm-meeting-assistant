@@ -1,0 +1,12 @@
+{
+  "apps": {
+    "atlassian": {
+      "id": "asdk_app_6a83901dde988191b3f3cefdcc19acfa",
+      "required": true
+    },
+    "gmail": {
+      "id": "connector_2128aebfecb84f64a069897515042a44",
+      "required": true
+    }
+  }
+}
