@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PM Meeting Assistant review</title>
+<style>
+:root{color-scheme:light;font:16px/1.55 system-ui,sans-serif;color:#172d29;background:#f1f5f2}
+body{margin:0}main{width:min(850px,calc(100% - 32px));margin:36px auto 88px}
+h1{font-size:clamp(1.8rem,5vw,2.8rem);line-height:1.15;margin:.2em 0}
+h2{font-size:1.15rem;margin:.5em 0}.meta,.status{color:#3d5750}
+article{background:#fff;border:1px solid #cddad3;border-radius:12px;padding:18px 22px;margin:14px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:.5em 0}
+details{margin:.75em 0}summary{cursor:pointer}button{font:inherit;cursor:pointer;background:#fff;color:#183a31;border:1px solid #6f8b80;border-radius:7px;padding:5px 12px;margin:3px 5px 3px 0}
+button[aria-pressed=true],#export{background:#185243;color:#fff}
+textarea{font:inherit;width:100%;box-sizing:border-box;min-height:4em;border:1px solid #6f8b80;border-radius:5px;padding:5px}
+label{display:block;margin:.6em 0}.toolbar{position:sticky;bottom:0;background:#f1f5f2;border-top:1px solid #cddad3;padding:10px 0}.notice{min-height:1.6em}
+</style>
+</head>
+<body><main>
+<h1 id="title">Meeting review</h1>
+<p id="meta" class="meta"></p>
+<p>Review each item and download your selections. Return the file to the originating chat for final review and approval.</p>
+<div id="items"></div>
+<div class="toolbar"><span id="count" class="status" aria-live="polite"></span><br>
+<button type="button" id="export">Download decisions</button>
+<div id="notice" class="notice" role="status"></div></div>
+</main>
+<script type="application/json" id="review-data">__PMA_REVIEW_JSON__</script>
+<script>
+"use strict";
+const review = JSON.parse(document.getElementById("review-data").textContent);
+const selections = new Map();
+const make = (tag, text) => {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  return element;
+};
+const label = (value) => value.replaceAll("_", " ");
+document.getElementById("title").textContent = review.project;
+document.getElementById("meta").textContent = [review.meeting.title, review.meeting.type, review.meeting.date].filter(Boolean).join(" · ");
+const count = () => {
+  document.getElementById("count").textContent = selections.size + " of " + review.rows.length + " decisions staged";
+};
+for (const row of review.rows) {
+  const article = make("article");
+  article.append(make("h2", [row.id, label(row.type || row.register), row.operation, row.record_id].filter(Boolean).join(" · ")));
+  article.append(make("p", "Current disposition: " + row.disposition));
+  const values = row.values || {text: row.text};
+  article.append(make("pre", Object.entries(values).map(([key, value]) => row.text !== undefined ? value : label(key) + ": " + value).join("\n")));
+  const details = make("details");
+  details.append(make("summary", "Evidence"));
+  for (const passage of row.evidence) details.append(make("blockquote", passage));
+  for (const ref of row.context_references || []) details.append(make("blockquote", ref.field + ": " + ref.excerpt));
+  if (row.candidate_ids?.length) details.append(make("p", "Resolve candidate IDs in chat: " + row.candidate_ids.join(", ")));
+  article.append(details);
+  const editor = make("div");
+  editor.hidden = true;
+  const fields = new Map();
+  for (const [key, value] of Object.entries(values)) {
+    const field = make("label", key === "text" ? "Finding text" : label(key));
+    const input = make("textarea");
+    input.value = value;
+    field.append(input);
+    editor.append(field);
+    fields.set(key, input);
+  }
+  const buttons = new Map();
+  const choose = (decision) => {
+    selections.set(row.id, {id: row.id, ...decision});
+    for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(key === decision.disposition));
+    editor.hidden = true;
+    count();
+  };
+  for (const [caption, disposition] of [["Approve", "approve"], ["Deny", "reject"], ["Update", "modify"]]) {
+    const button = make("button", caption);
+    button.type = "button";
+    button.setAttribute("aria-pressed", "false");
+    button.disabled = !!row.candidate_ids?.length && disposition !== "reject";
+    button.addEventListener("click", () => {
+      if (disposition === "modify") {
+        editor.hidden = !editor.hidden;
+        if (!editor.hidden) fields.values().next().value.focus();
+      } else choose({disposition});
+    });
+    buttons.set(disposition, button);
+    article.append(button);
+  }
+  const apply = make("button", "Stage update");
+  apply.type = "button";
+  apply.addEventListener("click", () => {
+    const edits = Object.fromEntries(Array.from(fields, ([key, input]) => [key, input.value]));
+    if (Object.keys(values).every(key => values[key] === edits[key])) {
+      document.getElementById("notice").textContent = "Edit a value before staging an update.";
+      return;
+    }
+    document.getElementById("notice").textContent = "";
+    choose(row.values ? {disposition: "modify", values: edits} : {disposition: "modify", text: edits.text});
+  });
+  editor.append(apply);
+  article.append(editor);
+  document.getElementById("items").append(article);
+}
+count();
+document.getElementById("export").addEventListener("click", () => {
+  if (!selections.size) {
+    document.getElementById("notice").textContent = "Stage at least one decision.";
+    return;
+  }
+  const payload = {base_revision: review.base_revision, decisions: [...selections.values()]};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], {type: "application/json"}));
+  const link = make("a");
+  link.href = url;
+  link.download = "pm-review-decisions.json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  document.getElementById("notice").textContent = "Return the downloaded decisions to the originating chat.";
+});
+</script>
+</body></html>
