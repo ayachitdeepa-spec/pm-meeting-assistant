@@ -1,9 +1,0 @@
-{
-  "name": "pm-meeting-assistant",
-  "version": "0.5.0",
-  "description": "Review evidence-linked meeting findings and draft minutes from PM-approved content.",
-  "skills": "./skills/",
-  "interface": {
-    "displayName": "PM Meeting Assistant"
-  }
-}

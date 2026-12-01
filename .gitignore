@@ -1,12 +1,28 @@
+# macOS
 .DS_Store
+
+# Python caches and local environments
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local configuration and credentials
 .env
 .env.*
+!.env.example
 *.pem
 *.key
+
+# Meeting transcripts and local project data
+/transcripts/
+/project-data/
+*- Project Registers.json
+
+# Generated review files, meeting minutes, and workbook exports
+pm-review-*.html
+pm-review-decisions.json
 *.docx
 *.xlsx
 *.zip
-pm-review-*.html
-pm-review-decisions.json
