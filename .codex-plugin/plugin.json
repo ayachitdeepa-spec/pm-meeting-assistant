@@ -1,10 +1,11 @@
 {
   "name": "pm-meeting-assistant",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Review project meetings, maintain approved registers, export Word minutes and prepare separately approved Jira and Gmail actions.",
   "skills": "./skills/",
   "interface": {
     "displayName": "PM Meeting Assistant"
   },
-  "apps": "./.app.json"
+  "apps": "./.app.json",
+  "mcpServers": "./.mcp.json"
 }
