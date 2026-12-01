@@ -40,6 +40,10 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(extension["interface"], fallback["interface"])
         self.assertEqual(extension["apps"], fallback["apps"])
         self.assertEqual(extension["apps"], "./.app.json")
+        self.assertEqual(extension["onboardingSkill"], fallback["onboardingSkill"])
+        setup = PLUGIN / extension["onboardingSkill"]
+        self.assertTrue(setup.is_file())
+        self.assertIn("name: connect-project-apps", setup.read_text(encoding="utf-8"))
         apps = load_manifest(PLUGIN / ".app.json")["apps"]
         self.assertEqual(apps, {
             "gmail": {"id": "connector_2128aebfecb84f64a069897515042a44", "required": True},
