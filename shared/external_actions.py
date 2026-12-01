@@ -258,6 +258,11 @@ def validate_distribution(plan, ledger):
 def begin(plan, confirmation, scope, ledger, preflight, approved_source_ids):
     approval = review(plan)
     require(confirmation == approval["confirmation"], "Explicit approval of the current action revision is required.")
+    return reserve(plan, scope, ledger, preflight, approved_source_ids)
+
+
+def reserve(plan, scope, ledger, preflight, approved_source_ids):
+    approval = review(plan)
     validate_scope(scope)
     require(plan["scope"] == scope, "Approved project or source revision changed. Prepare a new review.")
     require(isinstance(approved_source_ids, list) and plan["source_id"] in approved_source_ids,

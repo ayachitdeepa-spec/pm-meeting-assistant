@@ -183,6 +183,10 @@ def external_scope(session, project_id):
 
 
 def begin_external(session, plan, confirmation, preflight):
+    return authorize_external(session, plan, preflight, lambda *args: external_actions.begin(plan, confirmation, *args))
+
+
+def authorize_external(session, plan, preflight, reserve):
     external_actions.validate_plan(plan)
     project_id = plan["scope"]["project_id"]
     project, ledger = external_scope(session, project_id)
@@ -227,7 +231,7 @@ def begin_external(session, plan, confirmation, preflight):
             current = current_records.get(record_id)
             if current and current["history"] and current["history"][-1]["review_revision"] == source_revision:
                 approved_ids.append(record_id)
-    result = external_actions.begin(plan, confirmation, scope, ledger, preflight, approved_ids)
+    result = reserve(scope, ledger, preflight, approved_ids)
     session.setdefault("external_actions", {})[project_id] = result.pop("ledger")
     return session, result
 
@@ -244,6 +248,14 @@ def plan(page_id, page, operation, payload, workspace_id=None, sharing=None):
     session = old["session"]
     if "session" in payload:
         raise ValueError("Use the session read from the cloud Page.")
+    if operation in ("approve-context", "finalize-review", "begin-external"):
+        review = payload.get("review", {})
+        proposal = payload.get("proposal", {})
+        action = payload.get("plan", {})
+        project_id = (proposal.get("project_id") or review.get("register_base", {}).get("project_id")
+                      or action.get("scope", {}).get("project_id"))
+        if project_id in session.get("meeting_deliveries", {}):
+            raise ValueError("Finish the approved delivery for this project before changing its state.")
     if operation == "approve-context":
         updated = project_context.approve(session=session, **payload)
         output = {}
@@ -258,6 +270,17 @@ def plan(page_id, page, operation, payload, workspace_id=None, sharing=None):
         updated, output = begin_external(session, **payload)
     elif operation == "record-external":
         updated, output = record_external(session, **payload)
+    elif operation in ("approve-delivery", "begin-delivery-step", "skip-delivery-step", "finish-delivery"):
+        import meeting_delivery
+
+        if operation == "approve-delivery":
+            updated, output = meeting_delivery.approve(session, **payload)
+        elif operation == "begin-delivery-step":
+            updated, output = meeting_delivery.begin_step(session, authorize_external, **payload)
+        elif operation == "skip-delivery-step":
+            updated, output = meeting_delivery.skip_step(session, **payload)
+        else:
+            updated, output = meeting_delivery.finish(session, **payload)
     else:
         raise ValueError("Unknown cloud operation.")
     token = encode(updated)
@@ -271,9 +294,15 @@ def plan(page_id, page, operation, payload, workspace_id=None, sharing=None):
             "expected_state": MARKER.fullmatch(token)[1], "result_after_verification": output}
 
 
+def preview_delivery(delivery):
+    import meeting_delivery
+
+    return meeting_delivery.preview(delivery)
+
+
 def main():
     commands = {"preview-create": prepare_create, "create": create, "restore": read, "plan": plan,
-                "initialize-live": initialize_live}
+                "initialize-live": initialize_live, "preview-delivery": preview_delivery}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=commands)
     args = parser.parse_args()

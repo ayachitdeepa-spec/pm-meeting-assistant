@@ -1,6 +1,6 @@
 {
   "name": "pm-meeting-assistant",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Review project meetings, maintain approved registers, export Word minutes and prepare separately approved Jira and Gmail actions.",
   "skills": "./skills/",
   "interface": {

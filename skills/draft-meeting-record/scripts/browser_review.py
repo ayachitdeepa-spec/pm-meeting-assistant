@@ -6,6 +6,8 @@ from pathlib import Path
 import sys
 
 import review_gate
+import external_actions
+import meeting_delivery
 
 
 def rows(review):
@@ -13,10 +15,15 @@ def rows(review):
     yield from review.get("register_operations", [])
 
 
-def render(review, path):
+def render(review, path, delivery=None):
     revision = review_gate.validate_review(review)
     data = {"base_revision": revision, "project": review["project_name"], "meeting": review.get("meeting", {}),
             "rows": list(rows(review))}
+    if delivery is not None:
+        data["delivery"] = {key: delivery[key] for key in ("email", "jira")}
+        data["delivery"]["assignee_labels"] = delivery.get("assignee_labels", {})
+        data["delivery"]["word_filename"] = Path(delivery["word_path"]).name
+        data["delivery"]["base"] = external_actions.digest(delivery)
     # Keep untrusted strings inside inert JSON, even when they contain closing tags.
     json_text = json.dumps(data).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     template = Path(__file__).resolve().parents[1] / "assets/browser-review.html"
@@ -67,19 +74,48 @@ def stage(review, decisions):
     return {"review": updated, "revision": revised, "pending_ids": pending}
 
 
+def stage_delivery(delivery, selections):
+    review_gate.require_fields(selections, {"base_revision", "decisions", "delivery"}, set(), "Delivery selections")
+    picked = selections["delivery"]
+    review_gate.require_fields(picked, {"base", "recipients", "jira_ids"}, set(), "Delivery options")
+    if picked["base"] != external_actions.digest(delivery):
+        raise ValueError("The delivery changed after this browser file was generated.")
+    staged = stage(delivery["review"], {key: selections[key] for key in ("base_revision", "decisions")})
+    updated = deepcopy(delivery)
+    updated["review"] = staged["review"]
+    recipients = picked["recipients"]
+    review_gate.require_fields(recipients, {"to", "cc", "bcc"}, set(), "Email recipients")
+    updated["email"].update(recipients)
+    ids = picked["jira_ids"]
+    allowed = {row["source_id"] for row in delivery["jira"]}
+    if (not isinstance(ids, list) or not all(isinstance(i, str) and i in allowed for i in ids)
+            or len(set(ids)) != len(ids)):
+        raise ValueError("Select only the displayed Jira tickets.")
+    updated["jira"] = [row for row in delivery["jira"] if row["source_id"] in ids]
+    if "assignee_labels" in updated:
+        updated["assignee_labels"] = {key: value for key, value in updated["assignee_labels"].items() if key in ids}
+    if staged["pending_ids"]:
+        return {"delivery": updated, "pending_ids": staged["pending_ids"]}
+    return {"delivery": updated, **meeting_delivery.preview(updated)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("render", "stage"))
+    parser.add_argument("operation", choices=("render", "stage", "delivery-render", "delivery-stage"))
     parser.add_argument("path", type=Path, help="output HTML for render or selected decisions JSON for stage")
     args = parser.parse_args()
     try:
         review = json.load(sys.stdin)
         if args.operation == "render":
             result = render(review, args.path)
+        elif args.operation == "delivery-render":
+            result = render(review["review"], args.path, review)
         else:
-            result = stage(review, json.loads(args.path.read_text(encoding="utf-8")))
+            selections = json.loads(args.path.read_text(encoding="utf-8"))
+            result = (stage_delivery(review, selections) if args.operation == "delivery-stage"
+                      else stage(review, selections))
         print(json.dumps(result, ensure_ascii=False))
-    except (ValueError, TypeError, OSError) as error:
+    except (ValueError, TypeError, KeyError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 1
     return 0
