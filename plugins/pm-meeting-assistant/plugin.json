@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pm-meeting-assistant",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Review project meetings, maintain approved registers, export Word minutes and prepare separately approved Jira and Gmail actions.",
   "extensions": {
     "com.openai": {

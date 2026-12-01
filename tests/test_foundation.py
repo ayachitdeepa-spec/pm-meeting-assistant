@@ -42,11 +42,12 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(extension["apps"], "./.app.json")
         apps = load_manifest(PLUGIN / ".app.json")["apps"]
         self.assertEqual(apps, {
-            "atlassian": {"id": "asdk_app_6a83901dde988191b3f3cefdcc19acfa", "required": True},
             "gmail": {"id": "connector_2128aebfecb84f64a069897515042a44", "required": True},
         })
-        for filename in ("mcp.json", ".mcp.json"):
-            self.assertFalse((PLUGIN / filename).exists())
+        self.assertEqual(fallback["mcpServers"], "./.mcp.json")
+        for filename, transport in (("mcp.json", "streamable-http"), (".mcp.json", "http")):
+            servers = load_manifest(PLUGIN / filename)["mcpServers"]
+            self.assertEqual(servers, {"atlassian": {"url": "https://mcp.atlassian.com/v2/mcp", "type": transport}})
 
     def test_skill_resources_and_fixture_are_present(self):
         skill = PLUGIN / "skills/draft-meeting-record"
