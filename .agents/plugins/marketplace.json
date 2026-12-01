@@ -1,0 +1,21 @@
+{
+  "name": "ai-pm-marketplace",
+  "interface": {
+    "displayName": "AI PM Marketplace"
+  },
+  "plugins": [
+    {
+      "name": "pm-meeting-assistant",
+      "source": {
+        "source": "url",
+        "url": "ssh://git@github.com/ayachitdeepa-spec/pm-meeting-assistant.git",
+        "ref": "main"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
