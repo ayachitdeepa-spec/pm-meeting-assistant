@@ -341,6 +341,11 @@ def finalize(payload):
     confirmation = payload["confirmation"]
     if not isinstance(confirmation, str) or confirmation.strip() != f"Approve review {revision}":
         raise ValueError("Explicit PM confirmation for the current review revision is required.")
+    return finalize_confirmed(payload, revision)
+
+
+def finalize_confirmed(payload, revision):
+    review = payload["review"]
     findings = review["findings"]
     if any(finding["disposition"] == "pending" for finding in findings):
         raise ValueError("Resolve all pending findings before final confirmation.")

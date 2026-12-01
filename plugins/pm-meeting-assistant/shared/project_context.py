@@ -94,7 +94,7 @@ def validate_entry(name, entry):
 
 
 def validate_session(session):
-    fields(session, ("schema_version", "session_id", "mode", "projects", "selected_project_id"), ("registers", "external_actions", "cloud_location"))
+    fields(session, ("schema_version", "session_id", "mode", "projects", "selected_project_id"), ("registers", "external_actions", "cloud_location", "meeting_deliveries"))
     require(session["schema_version"] == SCHEMA_VERSION and text(session["session_id"])
             and session["mode"] in MODES and isinstance(session["projects"], dict), "Invalid context session.")
     for project_id, project in session["projects"].items():
@@ -118,6 +118,10 @@ def validate_session(session):
     require(isinstance(external, dict) and external.keys() <= session["projects"].keys()
             and all(isinstance(ledger, dict) for ledger in external.values()),
             "External action ledgers must belong to a project in this session.")
+    deliveries = session.get("meeting_deliveries", {})
+    require(isinstance(deliveries, dict) and deliveries.keys() <= session["projects"].keys()
+            and all(isinstance(delivery, dict) for delivery in deliveries.values()),
+            "Pending deliveries must belong to a project in this session.")
     if "cloud_location" in session:
         location = session["cloud_location"]
         fields(location, ("page_id", "workspace_id", "policy_reference"))
