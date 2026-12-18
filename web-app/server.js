@@ -7,6 +7,7 @@ import { z } from "zod/v4";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
+import { createPilotOAuth, pilotConfig } from "./pilot_oauth.js";
 
 const resourceUri = "ui://pm-meeting-assistant/delivery-demo-v1.html";
 const adapter = fileURLToPath(new URL("./review_adapter.py", import.meta.url));
@@ -105,9 +106,11 @@ function makeMcp(demos) {
   return mcp;
 }
 
-export function createDemoServer() {
+export function createDemoServer(config = null) {
   const demos = new Map();
+  const pilot = createPilotOAuth(config);
   return createServer(async (req, res) => {
+    if (await pilot(req, res)) return;
     if (req.url === "/healthz" && req.method === "GET") {
       res.writeHead(200, { "Content-Type": "text/plain" }).end("ok");
       return;
@@ -134,6 +137,6 @@ export function createDemoServer() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  createDemoServer().listen(Number(process.env.PORT || 8787), process.env.PMA_HOST || "127.0.0.1",
+  createDemoServer(pilotConfig(process.env)).listen(Number(process.env.PORT || 8787), process.env.PMA_HOST || "127.0.0.1",
     () => console.log("PM Meeting Assistant synthetic demo is available on /mcp"));
 }

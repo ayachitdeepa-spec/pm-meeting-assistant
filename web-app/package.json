@@ -5,7 +5,7 @@
   "scripts": {
     "build": "esbuild widget.js --bundle --minify --format=iife --outfile=dist/widget.js",
     "start": "node server.js",
-    "test": "npm run build && node --test server.test.js"
+    "test": "npm run build && node --test server.test.js pilot_oauth.test.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
