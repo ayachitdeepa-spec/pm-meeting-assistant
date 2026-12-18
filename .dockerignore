@@ -1,0 +1,14 @@
+.git
+releases
+**/node_modules
+**/dist
+**/__pycache__
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.docx
+**/*.xlsx
+**/*.zip
+pm-review-*.html
+pm-review-decisions.json

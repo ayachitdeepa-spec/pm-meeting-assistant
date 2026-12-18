@@ -134,6 +134,6 @@ export function createDemoServer() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  createDemoServer().listen(Number(process.env.PORT || 8787), "127.0.0.1",
-    () => console.log("PM Meeting Assistant demo is available on local /mcp"));
+  createDemoServer().listen(Number(process.env.PORT || 8787), process.env.PMA_HOST || "127.0.0.1",
+    () => console.log("PM Meeting Assistant synthetic demo is available on /mcp"));
 }
